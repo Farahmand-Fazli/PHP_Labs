@@ -1,0 +1,35 @@
+            throw new RuntimeException('Choose a file; check server upload limits if upload fails.');
+        }
+        $tmp = $upload['tmp_name'] ?? ''; $name = $upload['name'] ?? '';
+        if (!is_string($tmp) || !is_string($name) || !is_uploaded_file($tmp)) {
+            throw new RuntimeException('Invalid uploaded file.');
+        }
+        $size = checked(@filesize($tmp), 'Read upload size');
+        if ($size < 1 || $size > 2 * 1024 * 1024) { throw new RuntimeException('Limit: 2 MB.'); }
+        $allowed = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+                    'png' => 'image/png', 'pdf' => 'application/pdf'];
+        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        if (!isset($allowed[$ext]) || $allowed[$ext] !== $mime) {
+            throw new RuntimeException('Only matching JPG, PNG or PDF files are accepted.');
+        }
+        $saved = 'upload_' . bin2hex(random_bytes(12)) . '.' . $ext;
+        checked(@move_uploaded_file($tmp, $dir . '/' . $saved), 'Save upload');
+        $messages[] = "Uploaded $saved ($size bytes), stored outside the web folder.";
+    }
+    foreach (checked(glob($dir . '/*'), 'List files') as $path) {
+        if (!is_file($path)) { continue; }
+        $size = checked(@filesize($path), 'Read size');
+        $time = checked(@filemtime($path), 'Read modification time');
+        $messages[] = basename($path) . ": $size bytes; modified " . gmdate('Y-m-d H:i:s', $time) . ' UTC';
+    }
+} catch (Throwable $error) { $messages[] = 'Error: ' . $error->getMessage(); }
+?>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>File Lab</title>
+<body><h1>File Handling and Safe Uploads</h1>
+<?php foreach ($messages as $message): ?><p><?= e($message) ?></p><?php endforeach; ?>
+<form method="post" enctype="multipart/form-data">
+<label>JPG, PNG or PDF (up to 2 MB): <input type="file" name="upload" required></label>
+<button>Upload</button></form>
+<p>Demo storage is private temporary storage. Uploaded files are not served as web pages.</p>
+</body></html>
