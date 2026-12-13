@@ -1,0 +1,48 @@
+            $pdo = new PDO("mysql:host=$host;charset=utf8mb4", $dbUser, getenv('DB_PASS') ?: '',
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]);
+            $pdo->exec('CREATE DATABASE IF NOT EXISTS webdev2_labs CHARACTER SET utf8mb4');
+            $pdo->exec('USE webdev2_labs');
+            $pdo->exec("CREATE TABLE IF NOT EXISTS users (id INT AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(80) NOT NULL, email VARCHAR(190) NOT NULL UNIQUE,
+                password_hash VARCHAR(255) NOT NULL, role VARCHAR(20) NOT NULL DEFAULT 'student')");
+            if ($action === 'register') {
+                if ($name === '' || strlen($name) > 80 || $password !== field('confirm')) {
+                    throw new InvalidArgumentException('Enter your name and matching password confirmation.'); }
+                $q = $pdo->prepare('INSERT INTO users(name,email,password_hash) VALUES (?,?,?)');
+                $q->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT)]);
+                $message = 'Registration complete. You can now log in.';
+            } else {
+                $q = $pdo->prepare('SELECT * FROM users WHERE email=?'); $q->execute([$email]);
+                $user = $q->fetch(PDO::FETCH_ASSOC);
+                if (!$user || !password_verify($password, $user['password_hash'])) {
+                    throw new InvalidArgumentException('Invalid email or password.'); }
+                session_regenerate_id(true); $_SESSION['csrf'] = bin2hex(random_bytes(32));
+                $_SESSION['user'] = ['name' => $user['name'], 'role' => $user['role']];
+                $_SESSION['last'] = time(); header('Location: ' . basename(__FILE__), true, 303); exit;
+            }
+        } catch (InvalidArgumentException $e) { $message = $e->getMessage(); }
+        catch (PDOException $e) {
+            error_log((string) $e); $message = $e->getCode() === '23000'
+                ? 'This email is already registered.' : 'Database unavailable. Check MySQL and DB settings.';
+        } } else { $message = 'Unknown action.'; }
+}
+$user = $_SESSION['user'] ?? null; $adminPage = ($_GET['view'] ?? '') === 'admin';
+$denied = $adminPage && ($user['role'] ?? '') !== 'admin'; if ($denied) { http_response_code(403); }
+?>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Report 9 - Authentication</title><body>
+<h1>Report 9: Sessions, Cookies and Authentication</h1><p><?= h($message) ?></p>
+<?php if ($denied): ?><p>Access denied: administrator role required.</p>
+<?php elseif ($adminPage): ?><h2>Administrator area</h2><p>Admin-only content.</p><?php endif; ?>
+<?php if ($user): ?><h2>Protected dashboard</h2><p>Welcome, <?= h($user['name']) ?>.</p>
+<p>Role: <?= h($user['role']) ?>. <a href="?view=admin">Open admin area</a></p>
+<form method="post"><?php token(); ?><button name="action" value="logout">Log out</button></form>
+<?php else: ?><form method="post"><?php token(); ?>
+<label>Name (registration): <input name="name" maxlength="80" value="<?= h($name) ?>"></label><br>
+<label>Email: <input name="email" type="email" maxlength="190" value="<?= h($email) ?>" required></label><br>
+<label>Password: <input name="password" type="password" minlength="8" maxlength="72" required></label><br>
+<label>Confirm (registration): <input name="confirm" type="password" maxlength="72"></label><br>
+<button name="action" value="register">Register</button><button name="action" value="login">Log in</button>
+</form><?php endif; ?>
+<form method="post"><?php token(); ?><label>Language code (en/fa/ps):
+<input name="language" maxlength="2" value="<?= h($language) ?>"></label>
+<button name="action" value="language">Save preference cookie</button></form></body></html>
