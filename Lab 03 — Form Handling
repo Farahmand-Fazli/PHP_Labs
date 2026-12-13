@@ -1,0 +1,61 @@
+<?php
+// Activity Name: Form Handling and Validation
+// Activity Type: Practical Web Development Lab
+// Activity Details: Process GET/POST, validate fields, keep values, read checkboxes and redirect.
+session_name('lab03'); session_start();
+function e($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
+function post($key) { return is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : ''; }
+$name = post('name'); $email = post('email'); $age = post('age'); $semester = post('semester');
+$choices = ['PHP', 'HTML', 'CSS']; $selected = []; $errors = [];
+foreach ((array)($_POST['skills'] ?? []) as $skill) {
+    if (is_string($skill) && in_array($skill, $choices, true)) $selected[] = $skill;
+}
+$_SESSION['csrf'] ??= bin2hex(random_bytes(16));
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (!hash_equals($_SESSION['csrf'], post('csrf'))) $errors[] = 'Invalid form token.';
+    if ($name === '' || strlen($name) > 80) $errors[] = 'Name is required (max 80 characters).';
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email.';
+    $validAge = filter_var($age, FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1, 'max_range' => 120]]);
+    if ($validAge === false) $errors[] = 'Age must be an integer from 1 to 120.';
+    if (!in_array($semester, ['1', '2', '3', '4', '5', '6', '7', '8'], true)) {
+        $errors[] = 'Choose a semester from 1 to 8.';
+    }
+    if (!$errors) {
+        $_SESSION['result'] = compact('name', 'email', 'age', 'semester', 'selected');
+        header('Location: report03_forms.php?saved=1', true, 303); exit;
+    }
+}
+$q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+$category = is_string($_GET['category'] ?? null) ? $_GET['category'] : 'all';
+if (!in_array($category, ['all', 'books', 'courses'], true)) $category = 'all';
+$result = ($_GET['saved'] ?? '') === '1' ? ($_SESSION['result'] ?? null) : null;
+?>
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Report 3 - Forms</title>
+<h1>Report 3: Form Handling and Validation</h1>
+<?php if ($result): ?><p>Registration successful!</p><ul>
+<?php foreach ($result as $key => $value): ?>
+<li><?= e($key) ?>: <?= e(is_array($value) ? implode(', ', $value) : $value) ?></li>
+<?php endforeach; ?></ul><?php endif; ?>
+<?php foreach ($errors as $error): ?><p><?= e($error) ?></p><?php endforeach; ?>
+<form method="post">
+<input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+<p>Name: <input name="name" maxlength="80" value="<?= e($name) ?>" required></p>
+<p>Email: <input type="email" name="email" value="<?= e($email) ?>" required></p>
+<p>Age: <input type="number" name="age" min="1" max="120" value="<?= e($age) ?>" required></p>
+<p>Semester: <select name="semester">
+<?php for ($i = 1; $i <= 8; $i++): ?>
+<option <?= $semester === (string)$i ? 'selected' : '' ?>><?= $i ?></option>
+<?php endfor; ?></select></p>
+<?php foreach ($choices as $skill): ?>
+<label><input type="checkbox" name="skills[]" value="<?= $skill ?>"
+<?= in_array($skill, $selected, true) ? 'checked' : '' ?>><?= $skill ?></label>
+<?php endforeach; ?><button>Register</button></form>
+<h2>GET search and filter</h2><form method="get">
+<input name="q" value="<?= e($q) ?>" placeholder="Search term">
+<select name="category"><?php foreach (['all', 'books', 'courses'] as $item): ?>
+<option <?= $category === $item ? 'selected' : '' ?>><?= $item ?></option>
+<?php endforeach; ?></select><button>Search</button></form>
+<p>You searched for: <?= e($q) ?> | Category: <?= e($category) ?></p>
+</html>
