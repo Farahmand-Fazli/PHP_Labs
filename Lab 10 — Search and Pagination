@@ -1,0 +1,47 @@
+    } elseif ($q !== '') {
+        $searchMode = $mode === 'boolean' ? 'BOOLEAN MODE' : 'NATURAL LANGUAGE MODE';
+        $source = 'SELECT *,MATCH(name,email,department) AGAINST(:term IN ' . $searchMode
+                . ') AS score FROM search_students';
+        $params['term'] = $q; $where[] = 'score > 0';
+    }
+    if ($dept !== '') { $where[] = 'department = :department'; $params['department'] = $dept; }
+    $from = ' FROM (' . $source . ') AS result WHERE ' . implode(' AND ', $where);
+    $count = $db->prepare('SELECT COUNT(*)' . $from); $count->execute($params);
+    $total = (int)$count->fetchColumn(); $pages = max(1, (int)ceil($total / $perPage));
+    $page = min($page, $pages); $offset = ($page - 1) * $perPage;
+    $order = ($q !== '' && $mode !== 'like' ? 'score DESC,' : '') . $orders[$sort];
+    $stmt = $db->prepare('SELECT *' . $from . ' ORDER BY ' . $order . ' LIMIT :limit OFFSET :offset');
+    foreach ($params as $key => $value) $stmt->bindValue(':' . $key, $value, PDO::PARAM_STR);
+    $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT); $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute(); $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (InvalidArgumentException $e) { $error = $e->getMessage();
+} catch (PDOException $e) { error_log($e->getMessage()); $error = 'Search failed. Check query and database.'; }
+$args = ['q' => $q, 'department' => $dept, 'sort' => $sort, 'mode' => $mode];
+?>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Student Search</title>
+<h1>Student Search</h1><p role="status"><?= h($error) ?></p>
+<form method="get"><label>Search <input name="q" maxlength="100" value="<?= h($q) ?>"></label>
+<label>Department <select name="department"><option value="">All</option>
+<?php foreach ($departments as $d): ?>
+<option value="<?= h($d) ?>" <?= $dept === $d ? 'selected' : '' ?>><?= h($d) ?></option>
+<?php endforeach; ?></select></label><label>Sort <select name="sort">
+<?php foreach (['name' => 'Name', 'newest' => 'Newest'] as $key => $label): ?>
+<option value="<?= h($key) ?>" <?= $sort === $key ? 'selected' : '' ?>><?= h($label) ?></option>
+<?php endforeach; ?></select></label><label>Mode <select name="mode">
+<?php foreach (['like' => 'LIKE', 'natural' => 'Fulltext', 'boolean' => 'Boolean'] as $key => $label): ?>
+<option value="<?= h($key) ?>" <?= $mode === $key ? 'selected' : '' ?>><?= h($label) ?></option>
+<?php endforeach; ?></select></label><button>Search</button> <a href="?">Clear</a></form>
+<p>Boolean examples: +student -missing, stud*. Fulltext results show highest relevance first.</p>
+<p><?= h($total) ?> result(s); page <?= h($page) ?> of <?= h($pages) ?>.</p>
+<table border="1"><tr><th>Name</th><th>Email</th><th>Department</th><th>Relevance</th></tr>
+<?php foreach ($rows as $row): ?>
+<tr><td><?= h($row['name']) ?></td><td><?= h($row['email']) ?></td><td><?= h($row['department']) ?></td>
+<td><?= h(number_format((float)$row['score'], 3)) ?></td></tr>
+<?php endforeach; ?></table><?php if (!$rows && !$error): ?><p>No matching students.</p><?php endif; ?>
+<nav aria-label="Search pages">
+<?php if ($page > 1): ?><a href="<?= h(pageUrl($page - 1, $args)) ?>">Previous</a><?php endif; ?>
+<?php for ($i = max(1, $page - 2); $i <= min($pages, $page + 2); $i++): ?>
+<a href="<?= h(pageUrl($i, $args)) ?>" <?= $i === $page ? 'aria-current="page"' : '' ?>><?= h($i) ?></a>
+<?php endfor; ?>
+<?php if ($page < $pages): ?><a href="<?= h(pageUrl($page + 1, $args)) ?>">Next</a><?php endif; ?>
+</nav></html>
