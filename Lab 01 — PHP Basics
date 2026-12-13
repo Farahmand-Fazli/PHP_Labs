@@ -1,0 +1,39 @@
+<?php
+// Activity Name: PHP Environment and Basics
+// Activity Type: Practical Programming Lab
+// Activity Details: Display a profile, calculations, grades, roles and a salary bonus.
+// Run with XAMPP: http://localhost/php-lab-reports/report01_basics.php
+$name = 'Ahmad'; $age = 21; $semester = 4; $department = 'Software Engineering';
+$a = 20; $b = 5; $marks = 80; $role = 'student'; $salary = 20000;
+function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
+if ($marks >= 80) { $grade = 'Excellent'; }
+elseif ($marks >= 60) { $grade = 'Good'; }
+elseif ($marks >= 50) { $grade = 'Passed'; }
+else { $grade = 'Failed'; }
+switch ($role) {
+    case 'admin': $message = 'Welcome to the admin dashboard'; break;
+    case 'teacher': $message = 'Welcome to the teacher dashboard'; break;
+    case 'student': $message = 'Welcome to the student dashboard'; break;
+    default: $message = 'Welcome, guest';
+}
+$bonus = $salary >= 20000 ? $salary * 0.10 : 0;
+$results = ['Sum' => $a + $b, 'Difference' => $a - $b, 'Product' => $a * $b,
+    'Division' => $b != 0 ? $a / $b : 'Cannot divide by zero',
+    'Remainder' => $b != 0 ? $a % $b : 'Cannot divide by zero'];
+?>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><title>Report 1 - PHP Basics</title>
+<h1>Report 1: PHP Environment and Basics</h1>
+<h2>Student profile</h2>
+<p><?= e($name . ' - ' . $department) ?></p>
+<p>Age: <?= $age ?> | Semester: <?= $semester ?></p>
+<h2>Arithmetic: <?= $a ?> and <?= $b ?></h2>
+<ul><?php foreach ($results as $label => $value): ?>
+    <li><?= e($label) ?>: <?= e($value) ?></li>
+<?php endforeach; ?></ul>
+<p>Marks: <?= $marks ?> | Grade: <?= e($grade) ?></p>
+<p><?= e($message) ?></p>
+<p>Salary: <?= $salary ?> | Bonus: <?= $bonus ?> | Final salary: <?= $salary + $bonus ?></p>
+<p>Practice: change marks to 49, 50, 59, 60, 79 and 80, then reload.</p>
+</html>
