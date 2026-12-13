@@ -1,0 +1,48 @@
+    $db->exec('CREATE TABLE IF NOT EXISTS students(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL, email VARCHAR(190) NOT NULL UNIQUE) ENGINE=InnoDB');
+    $repo = new StudentRepository($db);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!hash_equals($_SESSION['csrf'], input($_POST, 'csrf')))
+            throw new InvalidArgumentException('Invalid form token. Reload this page.');
+        $id = filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        $action = input($_POST, 'action');
+        if ($id === false || !in_array($action, ['save', 'delete'], true))
+            throw new InvalidArgumentException('Invalid action or student ID.');
+        if ($id > 0 && !$repo->find($id)) throw new InvalidArgumentException('Student not found.');
+        if ($action === 'delete') {
+            if ($id < 1) throw new InvalidArgumentException('Select a student to delete.');
+            $repo->delete($id); $msg = 'Student deleted.';
+        } else { $name = input($_POST, 'name'); $email = input($_POST, 'email');
+            if ($name === '' || strlen($name) > 100 || strlen($email) > 190
+                || !filter_var($email, FILTER_VALIDATE_EMAIL))
+                throw new InvalidArgumentException('Enter a name (up to 100 characters) and a valid email.');
+            $repo->save($id, $name, $email); $msg = $id ? 'Student updated.' : 'Student created.';
+        }
+        $_SESSION['flash'] = $msg; header('Location: ?', true, 303); exit;
+    }
+    $editId = filter_var($_GET['edit'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    if ($editId === false) throw new InvalidArgumentException('Invalid student ID.');
+    if ($editId && !($edit = $repo->find($editId))) throw new InvalidArgumentException('Student not found.');
+    $rows = $repo->search($q);
+} catch (InvalidArgumentException $e) { $msg = $e->getMessage();
+} catch (PDOException $e) {
+    error_log($e->getMessage());
+    $msg = $e->getCode() === '23000' ? 'This email already exists.' : 'Database operation failed.';
+}
+?><!doctype html><html lang="en"><meta charset="utf-8"><title>Student CRUD</title>
+<h1>Student CRUD</h1><p role="status"><?= h($msg) ?></p>
+<form method="get"><label>Search <input name="q" maxlength="100" value="<?= h($q) ?>"></label>
+<button>Search</button></form><h2><?= $edit ? 'Update student' : 'Add student' ?></h2>
+<form method="post" action="?"><input type="hidden" name="id" value="<?= h($edit['id'] ?? 0) ?>">
+<input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
+<label>Name <input name="name" maxlength="100" value="<?= h($edit['name'] ?? '') ?>" required></label>
+<label>Email <input name="email" type="email" value="<?= h($edit['email'] ?? '') ?>" required></label>
+<button name="action" value="save">Save</button> <a href="?">New student</a></form>
+<table border="1"><tr><th>ID</th><th>Name</th><th>Email</th><th>Actions</th></tr>
+<?php foreach ($rows as $row): ?>
+<tr><td><?= h($row['id']) ?></td><td><?= h($row['name']) ?></td><td><?= h($row['email']) ?></td><td>
+<a href="?edit=<?= h($row['id'])?>">Edit</a><form method="post" action="?" onsubmit="return confirm('Delete?')">
+<input type="hidden" name="csrf" value="<?= h($_SESSION['csrf']) ?>">
+<input type="hidden" name="id" value="<?= h($row['id']) ?>">
+<button name="action" value="delete">Delete</button></form></td></tr>
+<?php endforeach; ?></table></html>
