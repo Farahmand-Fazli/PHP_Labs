@@ -1,0 +1,50 @@
+<?php
+// Activity Name: Loops and Functions
+// Activity Type: Practical Programming Lab
+// Activity Details: Print sequences and tables; calculate totals/grades; compare variable scope.
+function calculateTotal($price, $quantity) { return $price * $quantity; }
+function calculateDiscount($total, $rate) { return $total * $rate / 100; }
+function calculatePayable($total, $discount) { return $total - $discount; }
+function getGrade($marks) {
+    if ($marks >= 80) return 'A';
+    if ($marks >= 60) return 'B';
+    if ($marks >= 50) return 'C';
+    return 'F';
+}
+function isPassed($marks) { return $marks >= 50; }
+$course = 'PHP';
+function scopeDemo() {
+    global $course;
+    $local = 0; static $saved = 0;
+    return $course . ': local=' . ++$local . ', static=' . ++$saved;
+}
+function parameterDemo($courseName) { return 'Parameter: ' . $courseName; }
+$students = ['Ahmad' => 85, 'Sara' => 75, 'Ali' => 48, 'Mina' => 60, 'Omar' => 50];
+$total = calculateTotal(200, 3); $discount = calculateDiscount($total, 10);
+?>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><title>Report 2 - Loops and Functions</title>
+<h1>Report 2: Loops and Functions</h1>
+<p>Ascending: <?php $n = 1; while ($n <= 20) { echo $n++ . ' '; } ?></p>
+<p>Descending: <?php for ($n = 20; $n >= 1; $n--) { echo $n . ' '; } ?></p>
+<p>Even: <?php for ($n = 2; $n <= 20; $n += 2) { echo $n . ' '; } ?></p>
+<p>Odd: <?php for ($n = 1; $n <= 20; $n += 2) { echo $n . ' '; } ?></p>
+<?php $sum = 0; for ($n = 1; $n <= 100; $n++) { $sum += $n; } ?>
+<p>Sum of 1-100: <?= $sum ?></p>
+<h2>Multiplication table: 7</h2><table border="1">
+<?php for ($n = 1; $n <= 10; $n++): ?>
+<tr><td>7 x <?= $n ?></td><td><?= 7 * $n ?></td></tr>
+<?php endfor; ?></table>
+<h2>Student results</h2><table border="1">
+<tr><th>No.</th><th>Name</th><th>Marks</th><th>Grade</th><th>Result</th></tr>
+<?php $i = 0; foreach ($students as $name => $marks): ?>
+<tr><td><?= ++$i ?></td><td><?= $name ?></td><td><?= $marks ?></td>
+<td><?= getGrade($marks) ?></td><td><?= isPassed($marks) ? 'Passed' : 'Failed' ?></td></tr>
+<?php endforeach; ?></table><p>Students: <?= count($students) ?></p>
+<p>Total: <?= $total ?> | Discount: <?= $discount ?>
+| Payable: <?= calculatePayable($total, $discount) ?></p>
+<h2>Scope and counters</h2>
+<?php for ($n = 0; $n < 3; $n++) { echo '<p>' . scopeDemo() . '</p>'; } ?>
+<p><?= parameterDemo($course) ?></p>
+</html>
