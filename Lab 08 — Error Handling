@@ -1,0 +1,59 @@
+<?php
+// Activity Name: Error Handling and Contact Form
+// Activity Type: Practical Programming Lab
+// Activity Details: Handle exceptions, log a simulated database error, and preview a validated contact email.
+declare(strict_types=1);
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+ini_set('error_log', sys_get_temp_dir() . '/php-lab-08-errors.log');
+set_exception_handler(function (Throwable $e): void {
+    error_log((string) $e); http_response_code(500); echo 'Unexpected error. Please try again.';
+});
+function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+class DuplicateEmailException extends RuntimeException {}
+function positiveAmount(float $amount): float {
+    if ($amount < 0) { throw new InvalidArgumentException('Amount cannot be negative.'); }
+    return $amount;
+}
+$examples = ['Correct calculation: (2 + 3) * 4 = ' . ((2 + 3) * 4)];
+try { positiveAmount(-5); }
+catch (InvalidArgumentException $e) { $examples[] = $e->getMessage(); }
+try { throw new DuplicateEmailException('This example email already exists.'); }
+catch (DuplicateEmailException $e) { $examples[] = $e->getMessage(); }
+try { throw new PDOException('SIMULATION: database table unavailable; no database query was executed.'); }
+catch (PDOException $e) {
+    error_log($e->getMessage()); $examples[] = 'Simulated database failure handled; technical details logged.';
+}
+$data = array_fill_keys(['name', 'email', 'subject', 'message'], ''); $errors = []; $preview = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    foreach ($data as $key => $unused) {
+        $value = $_POST[$key] ?? ''; $data[$key] = is_string($value) ? trim($value) : '';
+    }
+    foreach (['name' => 80, 'email' => 190, 'subject' => 120, 'message' => 2000] as $key => $limit) {
+        if ($data[$key] === '' || strlen($data[$key]) > $limit) { $errors[] = "Invalid $key."; }
+    }
+    if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) { $errors[] = 'Enter a valid email address.'; }
+    if (preg_match('/[\r\n]/', $data['subject'] . $data['name'])) { $errors[] = 'Use single-line headers.'; }
+    if (!$errors) {
+        $preview = "Name: {$data['name']}\nReply-To: {$data['email']}\nSubject: {$data['subject']}\n\n";
+        $preview .= $data['message'];
+    }
+}
+?>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Report 8 - Error Handling</title>
+<body><h1>Report 8: Error Handling and Contact Form</h1>
+<h2>Exception examples</h2><ul>
+<?php foreach ($examples as $example): ?><li><?= h($example) ?></li><?php endforeach; ?>
+</ul><h2>Contact form</h2><p>This lab prepares a preview only; it does not send email.</p>
+<?php foreach ($errors as $error): ?><p><?= h($error) ?></p><?php endforeach; ?>
+<form method="post">
+<?php foreach (['name' => 80, 'email' => 190, 'subject' => 120] as $key => $limit): ?>
+<label><?= h(ucfirst($key)) ?>:
+<input name="<?= h($key) ?>" type="<?= $key === 'email' ? 'email' : 'text' ?>"
+       value="<?= h($data[$key]) ?>" maxlength="<?= $limit ?>" required></label><br>
+<?php endforeach; ?>
+<label>Message: <textarea name="message" maxlength="2000" required><?= h($data['message']) ?></textarea></label>
+<button>Prepare email preview</button></form>
+<?php if ($preview !== ''): ?><h2>Email preview</h2><pre><?= h($preview) ?></pre><?php endif; ?>
+</body></html>
